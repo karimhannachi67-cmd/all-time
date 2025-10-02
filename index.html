@@ -1,0 +1,370 @@
+<!DOCTYPE html><html lang="ar">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>متجر Lolia — متجرك الجاهز</title>
+  <style>
+    :root{--accent:#0b6;--dark:#111;--muted:#777}
+    *{box-sizing:border-box}
+    body{font-family: Tahoma, Arial, sans-serif;direction:rtl;margin:0;background:#f6f7fb;color:#111}
+    header{background:linear-gradient(90deg,#111 0%, #222 100%);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:46px;height:46px;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;color:#000;font-weight:700}
+    .brand h1{font-size:18px;margin:0}
+    .controls{display:flex;gap:12px;align-items:center}
+    .search{padding:6px 10px;border-radius:8px;border:0;min-width:220px}
+    .cart-btn{background:#fff;color:#000;padding:8px 12px;border-radius:20px;cursor:pointer;font-weight:600}
+    main{padding:18px}
+    .tools{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .filters{display:flex;gap:8px;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:#fff;padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(10,10,20,0.06);display:flex;flex-direction:column}
+.card .media{height:220px;border-radius:8px;overflow:hidden;position:relative;background:#eee}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.title{font-weight:700;margin:10px 0 6px}
+.meta{color:var(--muted);font-size:13px}
+.price{margin-top:8px;font-weight:800}
+
+.qty-row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.qty-row input[type=number]{width:90px;padding:6px;border-radius:6px;border:1px solid #ddd;text-align:center}
+.add-btn{margin-top:10px;padding:10px;border:0;border-radius:8px;background:var(--dark);color:#fff;cursor:pointer}
+.add-btn:active{transform:translateY(1px)}
+
+/* Cart modal */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:999}
+.cart-modal{display:none;position:fixed;right:20px;top:80px;width:420px;max-width:calc(100% - 40px);background:#fff;border-radius:12px;box-shadow:0 18px 60px rgba(10,10,20,0.2);z-index:1000;padding:12px}
+.cart-modal h3{margin:0 0 8px}
+.cart-list{max-height:340px;overflow:auto}
+.cart-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0}
+.cart-item img{width:64px;height:64px;border-radius:8px;object-fit:cover}
+.cart-item .info{flex:1}
+.small{font-size:13px;color:var(--muted)}
+.cart-actions{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.primary{background:var(--accent);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer}
+
+/* Admin panel */
+.admin-bar{background:#fff;padding:10px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,0.04);margin-bottom:12px}
+.admin-toggle{background:#111;color:#fff;padding:8px 10px;border-radius:8px;border:0;cursor:pointer}
+.admin-form{display:none;margin-top:12px}
+.admin-form input, .admin-form textarea, .admin-form select{width:100%;padding:8px;margin-bottom:8px;border-radius:6px;border:1px solid #ddd}
+
+/* responsive */
+@media (max-width:640px){.brand h1{font-size:16px}.cart-modal{left:10px;right:10px;top:60px;width:auto}}
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">L</div>
+      <div>
+        <h1>LO LIA — متاجر الجملة</h1>
+        <div class="small">بيع ملابس نسائية بالجملة — أقل كمية: 24</div>
+      </div>
+    </div><div class="controls">
+  <input class="search" id="search" placeholder="ابحث عن منتج أو اسم ...">
+  <button class="cart-btn" id="view-cart">🛒 السلة (<span id="cart-count">0</span>)</button>
+  <button class="admin-toggle" id="admin-toggle">لوحة التحكم</button>
+</div>
+
+  </header>  <main>
+    <div class="admin-bar" id="admin-bar">
+      <div style="display:flex;gap:10px;align-items:center;justify-content:space-between">
+        <div>لوحة إدارة سريعة — أضف منتج أو استورد CSV. (محلياً في المتصفح)</div>
+        <div style="display:flex;gap:8px">
+          <button onclick="exportData()">تصدير JSON</button>
+          <button onclick="exportCSV()">تصدير CSV</button>
+        </div>
+      </div><form id="admin-form" class="admin-form" onsubmit="event.preventDefault();addProductFromForm()">
+    <input id="p-title" placeholder="اسم المنتج" required>
+    <input id="p-base" type="number" placeholder="سعر (24-49)" required>
+    <input id="p-mid" type="number" placeholder="سعر (50-99)" required>
+    <input id="p-high" type="number" placeholder="سعر (100+)" required>
+    <select id="p-sizes" multiple>
+      <option value="S">S</option>
+      <option value="M">M</option>
+      <option value="L">L</option>
+      <option value="XL">XL</option>
+    </select>
+    <input id="p-colors" placeholder="ألوان مفصولة بفاصلة (مثال: اسود,ابيض,احمر)" />
+    <input id="p-images" type="file" accept="image/*" multiple />
+    <button class="primary">أضف المنتج</button>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <input type="file" id="csvFile" accept=".csv" />
+      <button onclick="importCSVFile()" type="button">استيراد CSV</button>
+    </div>
+  </form>
+</div>
+
+<div class="tools">
+  <div class="filters">
+    <label class="small">عرض:</label>
+    <select id="view-mode" onchange="renderProducts()">
+      <option value="all">كل المنتجات</option>
+      <option value="in-stock">متوفر</option>
+    </select>
+  </div>
+  <div style="flex:1"></div>
+  <div class="small">تنبيه: أقل كمية لكل منتج = 24 قطعة</div>
+</div>
+
+<section id="products" class="grid"></section>
+
+  </main>  <!-- Cart Modal -->  <div class="overlay" id="overlay" onclick="toggleCart(false)"></div>
+  <aside class="cart-modal" id="cart-modal" role="dialog" aria-modal="true">
+    <h3>سلة الطلب</h3>
+    <div class="cart-list" id="cart-list"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+      <div class="small">المجموع الكلي: <strong id="cart-total">0 دج</strong></div>
+      <div style="display:flex;gap:8px">
+        <button class="primary" onclick="checkoutWhatsApp()">إرسال عبر واتساب</button>
+        <button onclick="toggleCart(false)">إغلاق</button>
+      </div>
+    </div>
+    <hr style="margin-top:8px;border:none;border-top:1px solid #f0f0f0">
+    <div class="small">لن يتم إرسال تلقائياً إلى أكثر من رقم بسبب قيود المتصفح. يمكنك إرسال إلى الرقم الأول تلقائياً، وللثاني استخدم الزر المخصص أو انسخ الرسالة.</div>
+    <textarea id="wa-message" style="width:100%;height:120px;margin-top:8px;border-radius:8px;border:1px solid #eee;padding:8px"></textarea>
+  </aside>  <footer style="padding:14px;text-align:center;color:#666">© 2025 Lolia — متجر الجملة</footer><script>
+// ====== إعدادات قابلة للتعديل ======
+const WHATSAPP_NUMBERS = ['213558242620','213542531355']; // بدون +
+const MIN_QTY = 24;
+const ENFORCE_MULTIPLES_OF_MIN = false; // إذا true سيجبر مضاعفات 24
+// ==================================
+
+// المنتجات: سنولد 50 منتج افتراضي تلقائياً إذا لم يوجد في الlocalStorage
+let products = loadProducts() || generateProducts(50);
+let cart = loadCart() || [];
+
+document.getElementById('admin-toggle').addEventListener('click', ()=>{
+  const f = document.getElementById('admin-form');
+  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+});
+
+document.getElementById('view-cart').addEventListener('click', ()=>toggleCart(true));
+document.getElementById('search').addEventListener('input', ()=>renderProducts());
+
+renderProducts();
+updateCartUI();
+
+// ====== Functions ======
+function generateProducts(n){
+  const list = [];
+  for(let i=1;i<=n;i++){
+    const id = 'p'+i;
+    const base = 500 + Math.round(Math.random()*800); // base price
+    const mid = base + Math.round(base*0.12); // price increases with quantity as requested
+    const high = mid + Math.round(base*0.15);
+    list.push({
+      id,
+      title: `منتج ${i} - موديل Lolia`,
+      description: 'وصف قصير للمنتج ومواصفاته',
+      priceBase: base,
+      priceMid: mid,
+      priceHigh: high,
+      sizes: ['S','M','L','XL'],
+      colors: ['اسود','ابيض','احمر','ازرق','بيج','رمادي'],
+      images: [
+        `https://picsum.photos/seed/lolia${i}/600/600`
+      ],
+      stock: 1000
+    });
+  }
+  saveProducts(list);
+  return list;
+}
+
+function priceForQty(product, qty){
+  qty = Number(qty);
+  if(qty>=100) return product.priceHigh;
+  if(qty>=50) return product.priceMid;
+  return product.priceBase;
+}
+
+function renderProducts(){
+  const container = document.getElementById('products');
+  container.innerHTML = '';
+  const q = document.getElementById('search').value.trim();
+  const view = document.getElementById('view-mode').value;
+  const list = products.filter(p=>{
+    if(q && !(p.title.includes(q) || p.description.includes(q))) return false;
+    if(view==='in-stock' && (!p.stock || p.stock<=0)) return false;
+    return true;
+  });
+
+  list.forEach(p=>{
+    const el = document.createElement('article');
+    el.className = 'card';
+    el.innerHTML = `
+      <div class="media" data-id="${p.id}">
+        <img src="${p.images[0]||''}" alt="${escapeHtml(p.title)}">
+      </div>
+      <div class="title">${escapeHtml(p.title)}</div>
+      <div class="meta">${escapeHtml(p.description)}</div>
+      <div class="price small">سعر وحدة (24-49): <strong>${p.priceBase} دج</strong></div>
+      <div class="price small">سعر وحدة (50-99): <strong>${p.priceMid} دج</strong></div>
+      <div class="price small">سعر وحدة (100+): <strong>${p.priceHigh} دج</strong></div>
+      <div class="qty-row">
+        <label class="small">الكمية</label>
+        <input type="number" min=""+MIN_QTY+"" value=""+MIN_QTY+"" id="qty-${p.id}">
+      </div>
+      <button class="add-btn" data-id="${p.id}">أضف إلى السلة</button>
+    `;
+    container.appendChild(el);
+
+    // events
+    el.querySelector('.add-btn').addEventListener('click', ()=>{
+      const qtyInput = document.getElementById(`qty-${p.id}`);
+      let qty = Number(qtyInput.value)||MIN_QTY;
+      if(qty < MIN_QTY) { alert('الحد الأدنى: '+MIN_QTY); qty = MIN_QTY; qtyInput.value = qty; }
+      if(ENFORCE_MULTIPLES_OF_MIN){ qty = Math.ceil(qty / MIN_QTY) * MIN_QTY; qtyInput.value = qty; }
+      addToCart(p.id, qty);
+    });
+  });
+}
+
+function addToCart(productId, qty){
+  const product = products.find(p=>p.id===productId);
+  if(!product){ alert('خطأ: المنتج غير موجود'); return; }
+  const unitPrice = priceForQty(product, qty);
+  cart.push({ id: productId, title: product.title, qty, unitPrice });
+  saveCart();
+  updateCartUI();
+  alert(`${product.title} (${qty} قطعة) أضيفت — سعر الوحدة ${unitPrice} دج`);
+}
+
+function updateCartUI(){
+  document.getElementById('cart-count').innerText = cart.length;
+  const list = document.getElementById('cart-list');
+  list.innerHTML = '';
+  let total = 0;
+  cart.forEach((item, idx)=>{
+    const p = products.find(x=>x.id===item.id);
+    const div = document.createElement('div');
+    div.className = 'cart-item';
+    div.innerHTML = `
+      <img src="${p.images[0]||''}" alt="${escapeHtml(item.title)}">
+      <div class="info">
+        <div style="font-weight:700">${escapeHtml(item.title)}</div>
+        <div class="small">الكمية: <input type='number' min='${MIN_QTY}' value='${item.qty}' style='width:80px' data-idx='${idx}' class='cart-qty' /></div>
+        <div class='small'>سعر/وحدة: ${item.unitPrice} دج</div>
+      </div>
+      <div style='text-align:right'>
+        <div style='font-weight:800'>${item.qty * item.unitPrice} دج</div>
+        <button style='margin-top:8px' onclick='removeCartItem(${idx})'>حذف</button>
+      </div>
+    `;
+    list.appendChild(div);
+    total += item.qty * item.unitPrice;
+  });
+  document.getElementById('cart-total').innerText = total + ' دج';
+  document.getElementById('wa-message').value = buildWAmessage();
+
+  // attach qty change handlers
+  document.querySelectorAll('.cart-qty').forEach(input=>{
+    input.addEventListener('change', (e)=>{
+      const i = Number(e.target.dataset.idx);
+      let v = Number(e.target.value)||MIN_QTY;
+      if(v < MIN_QTY) v = MIN_QTY;
+      if(ENFORCE_MULTIPLES_OF_MIN) v = Math.ceil(v / MIN_QTY) * MIN_QTY;
+      cart[i].qty = v;
+      // recalc unit price based on new qty
+      const prod = products.find(x=>x.id===cart[i].id);
+      cart[i].unitPrice = priceForQty(prod, v);
+      saveCart();
+      updateCartUI();
+    });
+  });
+}
+
+function removeCartItem(idx){ cart.splice(idx,1); saveCart(); updateCartUI(); }
+
+function toggleCart(show){
+  const o = document.getElementById('overlay');
+  const m = document.getElementById('cart-modal');
+  if(show){ o.style.display='block'; m.style.display='block'; }
+  else{ o.style.display='none'; m.style.display='none'; }
+}
+
+function buildWAmessage(){
+  if(cart.length===0) return '';
+  let msg = `طلب جديد من Lolia:\n`;
+  let total = 0;
+  cart.forEach(it=>{ msg += `${it.title} — كمية: ${it.qty} — سعر/وحدة: ${it.unitPrice} دج — المجموع: ${it.qty*it.unitPrice} دج\n`; total += it.qty*it.unitPrice; });
+  msg += `\nالمجموع الكلي: ${total} دج`;
+  return msg;
+}
+
+function checkoutWhatsApp(){
+  if(cart.length===0){ alert('السلة فارغة'); return; }
+  const message = buildWAmessage();
+  document.getElementById('wa-message').value = message;
+  // افتح الواتساب للرقم الأول
+  const url1 = `https://wa.me/${WHATSAPP_NUMBERS[0]}?text=${encodeURIComponent(message)}`;
+  window.open(url1,'_blank');
+  // محاولة فتح الثاني (قد يتم حظرها في بعض المتصفحات)
+  setTimeout(()=>{
+    const url2 = `https://wa.me/${WHATSAPP_NUMBERS[1]}?text=${encodeURIComponent(message)}`;
+    try{ window.open(url2,'_blank'); }catch(e){ /* blocked */ }
+  },500);
+}
+
+// ====== persistence ======
+function saveProducts(list){ localStorage.setItem('lolia_products', JSON.stringify(list)); }
+function loadProducts(){ try{ return JSON.parse(localStorage.getItem('lolia_products')||'null'); }catch(e){return null} }
+function saveCart(){ localStorage.setItem('lolia_cart', JSON.stringify(cart)); }
+function loadCart(){ try{ return JSON.parse(localStorage.getItem('lolia_cart')||'null'); }catch(e){return null} }
+
+// ====== Admin actions ======
+async function addProductFromForm(){
+  const title = document.getElementById('p-title').value.trim();
+  const base = Number(document.getElementById('p-base').value);
+  const mid = Number(document.getElementById('p-mid').value);
+  const high = Number(document.getElementById('p-high').value);
+  const sizes = Array.from(document.getElementById('p-sizes').selectedOptions).map(o=>o.value) || ['S','M','L','XL'];
+  const colors = document.getElementById('p-colors').value.split(',').map(s=>s.trim()).filter(Boolean) || ['اسود','ابيض','احمر'];
+  const files = document.getElementById('p-images').files;
+  const images = [];
+  for(let f of files){ images.push(await fileToDataURL(f)); }
+  const id = 'p'+(products.length+1);
+  const prod = { id, title, description:'منتج جديد', priceBase:base, priceMid:mid, priceHigh:high, sizes, colors, images, stock:100 };
+  products.unshift(prod);
+  saveProducts(products);
+  renderProducts();
+  document.getElementById('admin-form').reset();
+}
+
+function fileToDataURL(file){ return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(file); }); }
+
+// ===== CSV import/export =====
+function importCSVFile(){
+  const f = document.getElementById('csvFile').files[0];
+  if(!f) { alert('اختر ملف CSV أولاً'); return; }
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const text = reader.result;
+    const rows = text.split('\n').map(r=>r.trim()).filter(Boolean);
+    // توقع header: title,base,mid,high,desc
+    for(let i=1;i<rows.length;i++){
+      const cols = rows[i].split(',');
+      const id = 'p'+(products.length+1);
+      const prod = { id, title:cols[0]||('منتج '+(products.length+1)), description:cols[4]||'', priceBase:Number(cols[1]||500), priceMid:Number(cols[2]||600), priceHigh:Number(cols[3]||700), sizes:['S','M','L','XL'], colors:['اسود','ابيض'], images:[`https://picsum.photos/seed/lolia${products.length+1}/600/600`], stock:100 };
+      products.push(prod);
+    }
+    saveProducts(products);
+    renderProducts();
+    alert('تم استيراد CSV');
+  };
+  reader.readAsText(f,'utf-8');
+}
+
+function exportData(){ const a = document.createElement('a'); a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(products,null,2)); a.download='lolia_products.json'; a.click(); }
+function exportCSV(){ let csv='title,base,mid,high,desc\n'; products.forEach(p=>{ csv+=`"${p.title.replace(/"/g,'""')}",${p.priceBase},${p.priceMid},${p.priceHigh},"${(p.description||'').replace(/"/g,'""')}"\n`; }); const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='lolia_products.csv'; a.click(); }
+
+// ===== utilities =====
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ====== init helpers ======
+// ensure localStorage has products
+if(!loadProducts()){ saveProducts(products); }
+
+</script></body>
+</html>
